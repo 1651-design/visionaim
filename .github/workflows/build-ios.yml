@@ -80,7 +80,16 @@ jobs:
           set -e
           SIZE="${MODEL_SIZE:-640}"
           # macOS runner 的 Python 受 PEP 668 保护，必须用 venv
-          python3 -m venv /tmp/venv
+          # 且必须用 3.12：runner 默认 python3 是 3.15，coremltools 的
+          # 原生扩展(libcoremlpython/libmilstoragepython)没有 3.15 wheel，
+          # 会报 "BlobWriter not loaded"。3.12 有官方 wheel。
+          PY312="$(brew --prefix python@3.12)/bin/python3.12"
+          if [ ! -x "$PY312" ]; then
+            brew install python@3.12
+            PY312="$(brew --prefix python@3.12)/bin/python3.12"
+          fi
+          "$PY312" --version
+          "$PY312" -m venv /tmp/venv
           source /tmp/venv/bin/activate
           python -m pip install --quiet --upgrade pip
           python -m pip install --quiet coremltools onnx onnx2torch torch
