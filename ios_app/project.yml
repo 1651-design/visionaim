@@ -1,4 +1,4 @@
-name: VisionAim
+﻿name: VisionAim
 options:
   bundleIdPrefix: com.redteam
   deploymentTarget:
@@ -25,9 +25,15 @@ targets:
     platform: iOS
     deploymentTarget: "15.0"
     sources:
+      # 注意：Sources 目录会递归包含 VisionAim.mlpackage，
+      # 不能再单独列一遍，否则 xcodegen 生成重复构建任务，
+      # xcodebuild 报 "Unexpected duplicate tasks"。
+      # 用 excludes 明确排除模型，再由下面的条目单独以 resources 加入。
       - path: Sources
-        # 模型：存在就编进去，不存在也能编译（App 里再从 Documents 加载）
-        # optional: true = 关闭缺失路径检查，xcodegen 文档确认支持
+        excludes:
+          - "*.mlpackage"
+          - "*.mlmodelc"
+          - "*.md"
       - path: Sources/VisionAim.mlpackage
         optional: true
         buildPhase: resources
