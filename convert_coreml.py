@@ -78,7 +78,20 @@ def convert_via_torch(onnx_path, out_path, imgsz=None, quantize=False,
     mlmodel.author = "redteam"
     mlmodel.version = "1.0"
     mlmodel.input_description["images"] = "RGB NCHW float32, letterbox 到 imgsz"
-    mlmodel.output_description["var_1"] = "300x6: x1,y1,x2,y2,conf,cls"
+    # 输出名不能写死：coremltools 会把源模型输出重命名成 var_<id>，
+    # 具体 id 随模型图变化。按 spec 里的实际名字设描述，否则抛
+    # AttributeError: No feature with name var_1.
+    try:
+        spec = mlmodel.get_spec()
+        outs = [o.name for o in spec.description.output]
+        if outs:
+            mlmodel.output_description[outs[0]] = \
+                "300x6: x1,y1,x2,y2,conf,cls (相对 imgsz)"
+            if verbose:
+                print(f"      输出名 {outs}")
+    except Exception as e:
+        if verbose:
+            print(f"      设输出描述跳过: {e}")
 
     if verbose:
         print("[4/5] 保存")
