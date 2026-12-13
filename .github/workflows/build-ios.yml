@@ -1,0 +1,165 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'ios_app/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+    inputs:
+      model_size:
+        description: '模型尺寸 (128/256/320/416/640/960，留空则不内置)'
+        required: false
+        default: '640'
+      bundle_id:
+        description: 'Bundle ID'
+        required: false
+        default: 'com.redteam.visionaim'
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-14
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 环境信息
+        run: |
+          echo "=== Xcode ==="
+          xcodebuild -version
+          echo "=== Swift ==="
+          swift --version
+          echo "=== Python ==="
+          python3 --version
+          echo "=== 架构 ==="
+          uname -m
+
+      - name: 安装 xcodegen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: 下载模型并转 CoreML
+        env:
+          MODEL_SIZE: ${{ inputs.model_size || '640' }}
+          MODEL_URL: ${{ secrets.MODEL_URL }}
+        run: |
+          set -e
+          SIZE="${MODEL_SIZE:-640}"
+          echo "目标尺寸: $SIZE"
+
+          # 模型来源优先级：
+          #   1. 仓库里 models/${SIZE}.onnx（推荐，需 git add）
+          #   2. 仓库 Secret MODEL_URL 指向的下载地址
+          #   3. 都没有 -> 不内置模型，App 装好后手动拖入
+          mkdir -p models
+          if [ -f "models/${SIZE}.onnx" ]; then
+            echo "MODEL_SRC=repo" >> $GITHUB_ENV
+            echo "用仓库里的模型 models/${SIZE}.onnx"
+            ls -lh "models/${SIZE}.onnx"
+          elif [ -n "${MODEL_URL}" ]; then
+            echo "从 MODEL_URL 下载"
+            curl -fL --retry 3 --max-time 600 \
+              -o "models/${SIZE}.onnx" "${MODEL_URL}"
+            echo "MODEL_SRC=download" >> $GITHUB_ENV
+            ls -lh "models/${SIZE}.onnx"
+          else
+            echo "MODEL_SRC=none" >> $GITHUB_ENV
+            echo "::warning::没有模型，App 将不内置模型（装好后可手动拖入）"
+          fi
+
+      - name: 转换模型为 CoreML
+        if: env.MODEL_SRC != 'none'
+        env:
+          MODEL_SIZE: ${{ inputs.model_size || '640' }}
+        run: |
+          set -e
+          SIZE="${MODEL_SIZE:-640}"
+          python3 -m pip install --quiet coremltools onnx onnxruntime
+          python3 -c "import coremltools; print('coremltools', coremltools.__version__)"
+          python3 convert_coreml.py \
+            --model "models/${SIZE}.onnx" \
+            --out "ios_app/Sources/VisionAim.mlpackage"
+          echo "=== 转换结果 ==="
+          du -sh ios_app/Sources/VisionAim.mlpackage
+          ls ios_app/Sources/VisionAim.mlpackage
+
+      - name: 生成 Xcode 工程
+        working-directory: ios_app
+        run: |
+          xcodegen generate
+          echo "=== 工程结构 ==="
+          ls -la
+          find . -name "*.swift" | head -20
+
+      - name: 编译（未签名）
+        working-directory: ios_app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project VisionAim.xcodeproj \
+            -scheme VisionAim \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | tail -40
+
+      - name: 编译产物检查
+        working-directory: ios_app
+        run: |
+          APP="build/Build/Products/Release-iphoneos/VisionAim.app"
+          if [ ! -d "$APP" ]; then
+            echo "::error::编译失败，产物不存在"
+            grep -i "error:" build.log | head -30 || true
+            exit 1
+          fi
+          echo "=== .app 内容 ==="
+          ls -la "$APP"
+          echo "=== 架构 ==="
+          file "$APP/VisionAim" || true
+          lipo -info "$APP/VisionAim" || true
+          echo "=== Bundle ID ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+
+      - name: 打包 IPA
+        working-directory: ios_app
+        run: |
+          set -e
+          APP="build/Build/Products/Release-iphoneos/VisionAim.app"
+          mkdir -p dist Payload
+          cp -R "$APP" Payload/
+          xattr -cr Payload 2>/dev/null || true
+          zip -qry dist/VisionAim-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh dist/
+          shasum -a 256 dist/VisionAim-unsigned.ipa | tee dist/sha256.txt
+
+      - name: 上传 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VisionAim-unsigned-ipa
+          path: |
+            ios_app/dist/VisionAim-unsigned.ipa
+            ios_app/dist/sha256.txt
+            ios_app/build.log
+          retention-days: 30
+
+      - name: 构建摘要
+        run: |
+          echo "## 构建完成" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**产物**: VisionAim-unsigned.ipa" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 下一步" >> $GITHUB_STEP_SUMMARY
+          echo "1. 在 Actions 页面下载 artifact" >> $GITHUB_STEP_SUMMARY
+          echo "2. 上传到你的签名服务" >> $GITHUB_STEP_SUMMARY
+          echo "3. iPhone Safari 打开安装链接" >> $GITHUB_STEP_SUMMARY

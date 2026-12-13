@@ -1,0 +1,14 @@
+# 构建产物
+ios_app/build/
+ios_app/dist/
+ios_app/Payload/
+*.ipa
+*.xcuserdatad
+DerivedData/
+# 临时
+out/
+_deploy/
+__pycache__/
+*.pyc
+# macOS
+.DS_Store

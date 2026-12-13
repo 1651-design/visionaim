@@ -1,0 +1,70 @@
+name: VisionAim
+options:
+  bundleIdPrefix: com.redteam
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_BITCODE: "NO"
+    SWIFT_OPTIMIZATION_LEVEL: "-O"
+    SWIFT_COMPILATION_MODE: "wholemodule"
+    # 关掉 bitcode / 开启增量
+    CLANG_ENABLE_MODULES: "YES"
+    ALWAYS_SEARCH_USER_PATHS: "NO"
+
+targets:
+  VisionAim:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+        # 模型：存在就编进去，不存在也能编译（App 里再从 Documents 加载）
+        # optional: true = 关闭缺失路径检查，xcodegen 文档确认支持
+      - path: Sources/VisionAim.mlpackage
+        optional: true
+        buildPhase: resources
+      - path: Resources
+        optional: true
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.redteam.visionaim
+        PRODUCT_NAME: VisionAim
+        INFOPLIST_FILE: Info.plist
+        CODE_SIGN_ENTITLEMENTS: VisionAim.entitlements
+        GENERATE_INFOPLIST_FILE: "NO"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        # 允许通过文件共享拖模型进去
+        INFOPLIST_KEY_UIFileSharingEnabled: "YES"
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: "YES"
+    info:
+      path: Info.plist
+      properties: {}
+    dependencies:
+      - sdk: CoreML.framework
+      - sdk: ReplayKit.framework
+      - sdk: GameController.framework
+      - sdk: VideoToolbox.framework
+      - sdk: CoreMedia.framework
+      - sdk: CoreVideo.framework
+      - sdk: Accelerate.framework
+
+schemes:
+  VisionAim:
+    build:
+      targets:
+        VisionAim: all
+    run:
+      config: Release
+    archive:
+      config: Release

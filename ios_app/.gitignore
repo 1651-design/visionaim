@@ -1,0 +1,10 @@
+build/
+dist/
+Payload/
+*.ipa
+*.xcuserdatad
+*.xcworkspace/xcuserdata/
+.DS_Store
+Sources/*.mlpackage/
+Sources/*.mlmodelc/
+DerivedData/
