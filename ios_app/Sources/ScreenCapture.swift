@@ -1,7 +1,12 @@
-
+﻿
 import Foundation
 import ReplayKit
 import UIKit
+// VTCreateCGImageFromCVPixelBuffer 在 VideoToolbox 里，
+// CVPixelBufferGetImageBuffer 在 CoreVideo 里。不 import 会报
+// "cannot find 'VTCreateCGImageFromCVPixelBuffer' in scope"。
+import VideoToolbox
+import CoreVideo
 
 /// 采集本机屏幕帧。
 ///
@@ -60,9 +65,9 @@ final class ScreenCapture: NSObject, RPScreenRecorderDelegate {
     }
 
     func screenRecorder(_ r: RPScreenRecorder,
-                        didStopRecordingWith error: Error?,
+                        didStopRecordingWithError error: any Error,
                         previewViewController: RPPreviewViewController?) {
         running = false
-        if let e = error { onError?(e) }
+        onError?(error)
     }
 }
