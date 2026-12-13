@@ -83,7 +83,7 @@ jobs:
           python3 -m venv /tmp/venv
           source /tmp/venv/bin/activate
           python -m pip install --quiet --upgrade pip
-          python -m pip install --quiet coremltools onnx onnxruntime
+          python -m pip install --quiet coremltools onnx
           python -c "import coremltools; print('coremltools', coremltools.__version__)"
           python convert_coreml.py \
             --model "models/${SIZE}.onnx" \
