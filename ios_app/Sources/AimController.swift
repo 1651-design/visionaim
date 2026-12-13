@@ -1,4 +1,4 @@
-
+﻿
 import Foundation
 import CoreGraphics
 
@@ -88,8 +88,14 @@ final class AimController {
             prev = .zero
             act.onTarget = true
         } else {
-            var mx = ex * spd * (1 - smooth) + prev.x * smooth
-            var my = ey * spd * (1 - smooth) + prev.y * smooth
+            // 拆成多步：混合 Float 与 CGFloat 的长表达式会让 Swift
+            // 类型检查器超时（error: unable to type-check in reasonable time）
+            let k1: Float = spd * (1 - smooth)
+            let k2: Float = smooth
+            let px: Float = Float(prev.x)
+            let py: Float = Float(prev.y)
+            var mx: Float = ex * k1 + px * k2
+            var my: Float = ey * k1 + py * k2
             if humanize {
                 if Float.random(in: 0..<1) < pauseProb { paused = true }
                 if paused {

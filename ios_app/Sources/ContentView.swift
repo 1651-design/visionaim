@@ -1,4 +1,4 @@
-
+﻿
 import SwiftUI
 import CoreML
 
@@ -106,7 +106,7 @@ final class Engine: ObservableObject {
 
     func start() {
         guard yolo != nil else { state = "先加载模型"; return }
-        inject.setupVirtualController()
+        inject.setup(mode: .touch)
         let c = ScreenCapture()
         c.onFrame = { [weak self] img in
             Task { @MainActor in self?.onFrame(img) }
