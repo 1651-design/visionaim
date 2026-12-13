@@ -79,9 +79,13 @@ jobs:
         run: |
           set -e
           SIZE="${MODEL_SIZE:-640}"
-          python3 -m pip install --quiet coremltools onnx onnxruntime
-          python3 -c "import coremltools; print('coremltools', coremltools.__version__)"
-          python3 convert_coreml.py \
+          # macOS runner 的 Python 受 PEP 668 保护，必须用 venv
+          python3 -m venv /tmp/venv
+          source /tmp/venv/bin/activate
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet coremltools onnx onnxruntime
+          python -c "import coremltools; print('coremltools', coremltools.__version__)"
+          python convert_coreml.py \
             --model "models/${SIZE}.onnx" \
             --out "ios_app/Sources/VisionAim.mlpackage"
           echo "=== 转换结果 ==="
